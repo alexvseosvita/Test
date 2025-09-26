@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Тест-опитувальник для вчителів — Рівень стресу</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --accent:#1f6feb; --muted:#6b7280;
+    --good:#16a34a; --warn:#f59e0b; --bad:#dc2626;
+    font-family: Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  body{background:var(--bg); margin:0; color:#0f172a; padding:28px;}
+  .container{max-width:980px; margin:0 auto;}
+  header{display:flex; gap:16px; align-items:center; margin-bottom:18px;}
+  .logo{width:72px; height:72px; border-radius:10px; background:linear-gradient(135deg,var(--accent),#7c3aed); display:flex; align-items:center; justify-content:center; color:white; font-weight:700; font-size:20px;}
+  h1{margin:0; font-size:22px;}
+  p.lead{margin:6px 0 0; color:var(--muted);}
+  .card{background:var(--card); border-radius:12px; padding:20px; box-shadow:0 6px 18px rgba(15,23,42,0.06); margin-bottom:18px;}
+  table.questions{width:100%; border-collapse:collapse; margin-top:8px;}
+  table.questions td, table.questions th{padding:8px 6px; vertical-align:middle;}
+  table.questions tr:nth-child(even){background:rgba(15,23,42,0.02);}
+  .qnum{width:36px; color:var(--muted); text-align:center;}
+  .qtext{font-size:15px;}
+  .radios{display:flex; gap:6px; justify-content:flex-end;}
+  .radios label{display:inline-block; width:36px; height:30px; line-height:30px; text-align:center; border-radius:6px; cursor:pointer; border:1px solid rgba(15,23,42,0.06);}
+  .radios input{display:none;}
+  .radios input:checked + label{background:var(--accent); color:white; border-color:transparent;}
+  .controls{display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;}
+  button{background:var(--accent); color:white; border:none; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600;}
+  button.secondary{background:#eef2ff; color:var(--accent);}
+  .results{margin-top:12px; display:none;}
+  .bar{height:14px; border-radius:999px; background:#e6eefb; overflow:hidden; margin-top:8px;}
+  .bar > i{display:block; height:100%; background:var(--accent); width:0%;}
+  .statgrid{display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:12px;}
+  .stat{background:#fbfdff; border-radius:10px; padding:12px;}
+  .stat h3{margin:0; font-size:13px;}
+  .stat p{margin:6px 0 0; color:var(--muted); font-size:14px;}
+  footer{font-size:13px; color:var(--muted); margin-top:18px; text-align:center;}
+  pre.jsonout{background:#0b1220; color:#d1fae5; padding:12px; border-radius:8px; overflow:auto;}
+  .recommend{margin-top:10px;}
+  .tag{display:inline-block; padding:6px 10px; border-radius:999px; font-size:13px; margin-right:8px; margin-top:6px;}
+  .good{background:rgba(16,185,129,0.12); color:var(--good);}
+  .warn{background:rgba(245,158,11,0.12); color:var(--warn);}
+  .bad{background:rgba(220,38,38,0.08); color:var(--bad);}
+  @media (max-width:720px){
+    .statgrid{grid-template-columns:1fr;}
+    .radios label{width:30px;height:28px;line-height:28px;}
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">TS</div>
+    <div>
+      <h1>Тест-опитувальник для вчителів: рівень стресу та вигорання</h1>
+      <p class="lead">Коротка анкета (30 питань). Оцініть, як часто протягом останніх 4 тижнів ви відчували наведене. 0 = Ніколи, 4 = Завжди.</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <strong>Інструкція</strong>
+    <p class="lead" style="margin:8px 0 0;">
+      У кожному рядку оберіть одну цифру (0–4). Питання 3, 5 і 10 — реверсні (їхні значення при підрахунку інвертуються: 4→0, 3→1, 2→2, 1→3, 0→4).
+    </p>
+  </div>
+
+  <form id="stressForm" class="card" autocomplete="off" onsubmit="return false;">
+    <!-- QUESTIONS: We'll enumerate 1..30 with radio 0..4 -->
+    <h3>Блок A — Сприйнятий стрес (10 питань)</h3>
+    <table class="questions" aria-label="Блок A - Сприйнятий стрес">
+      <tbody id="questionsBody"></tbody>
+    </table>
+
+    <div class="controls">
+      <button id="calcBtn" type="button">Порахувати результат</button>
+      <button id="resetBtn" class="secondary" type="button">Очистити</button>
+      <button id="downloadBtn" class="secondary" type="button">Завантажити результат (JSON)</button>
+    </div>
+
+    <div id="results" class="results card" aria-live="polite">
+      <h3>Результати</h3>
+
+      <div class="statgrid">
+        <div class="stat">
+          <h3>Субшкали (бали / %)</h3>
+          <div id="subscores"></div>
+        </div>
+
+        <div class="stat">
+          <h3>Загальний індекс стресу</h3>
+          <p id="overallText" style="font-weight:700; font-size:18px; margin:2px 0 0;"></p>
+          <div class="bar"><i id="overallBar"></i></div>
+          <div id="supportTag" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <div class="recommend" id="recommend"></div>
+
+      <h4 style="margin-top:12px;">Детальна інтерпретація</h4>
+      <div id="interpret" style="color:var(--muted);"></div>
+
+      <h4 style="margin-top:12px;">Сировинний вивід (JSON)</h4>
+      <pre id="jsonOut" class="jsonout" style="display:none;"></pre>
+    </div>
+
+    <footer style="margin-top:12px;">
+      <small>Розроблено на основі PSS-10, Teacher Stress Inventory, Copenhagen Burnout Inventory та Maslach Burnout Inventory. Інструмент — скринінговий, не діагностичний.</small>
+    </footer>
+  </form>
+</div>
+
+<script>
+/* Questions data structure:
+ Blocks:
+  A: 1-10 (PSS-like), reverse: 3,5,10 (indices relative to A group: 3,5,10)
+  B: 11-16 (workload) -> 6 items
+  C: 17-22 (burnout) -> 6 items
+  D: 23-26 (somatic) -> 4 items
+  E: 27-30 (resources/support) -> 4 items (higher = better)
+*/
+const questions = [
+  // A (1-10)
+  "1. Я почував(лася) себе нервовим(ою) або «на ниточці».",
+  "2. Я не міг(могла) контролювати важливі речі у своєму житті.",
+  "3. Я відчував(ла), що справи йдуть моїм шляхом. (реверсне)",
+  "4. Я турбував(лася) про багато речей, які я не можу контролювати.",
+  "5. Я відчував(ла), що я справляюся з життям. (реверсне)",
+  "6. Я відчував(ла) що в мене занадто багато справ.",
+  "7. Мене дратували незначні неприємності.",
+  "8. Я відчував(ла) що не маю контролю над тим, як розвиваються події на роботі.",
+  "9. Мене тривожило, що я не справляюся з вимогами роботи.",
+  "10. Я відчував(ла) себе впевненим(ою) у своїй здатності вирішувати проблеми. (реверсне)",
+  // B (11-16)
+  "11. Я відчував(ла) надмірну кількість адміністративної роботи.",
+  "12. Я мав(мала) недостатньо часу на підготовку уроків.",
+  "13. Поведінка учнів викликала у мене значний стрес.",
+  "14. Від мене вимагали виконувати роботу поза межами уроків у надмірній кількості.",
+  "15. Робоче навантаження впливало на мій особистий/сімейний час.",
+  "16. Умови класу (матеріальна база, кількість учнів) створювали труднощі в роботі.",
+  // C (17-22)
+  "17. Я почував(лася) емоційно виснаженим(ою) через роботу.",
+  "18. Я став(ла) більш відстороненим(ою) або цинічним(ою) щодо учнів.",
+  "19. Я відчуваю, що мої професійні досягнення зменшилися.",
+  "20. Мені важко відновити сили після робочого дня.",
+  "21. У мене з'явилось відчуття «порожнечі» стосовно роботи.",
+  "22. Мене турбує, що я втрачаю ефективність як учителя.",
+  // D (23-26)
+  "23. Я мав(мала) проблеми зі сном (труднощі заснути або постійні пробудження).",
+  "24. Часті головні болі / м'язове напруження.",
+  "25. Зміни у апетиті (в меншу чи більшу сторону).",
+  "26. Часті простуди або тривала втома (неможливість відновитись).",
+  // E (27-30)
+  "27. Я відчуваю підтримку від колег.",
+  "28. Я відчуваю, що керівництво школи/садка мене чує і реагує.",
+  "29. У мене є можливості для відпочинку/перерв під час робочого дня.",
+  "30. Я володію ефективними способами справлятися зі стресом (техніки релаксації, спорт, планування)."
+];
+
+const reverseA = [3,5,10]; // question numbers (1-based) within overall set -> these are 3,5,10
+// But our questions array is 1..30; reverse indices are 3,5,10 -> zero-based are 2,4,9
+const reverseIndices = new Set([2,4,9]); // zero-based
+
+// Build form UI
+const tbody = document.getElementById('questionsBody');
+questions.forEach((qText, idx) => {
+  // Show headers for blocks
+  const qnum = idx + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td class="qnum">${qnum}</td>
+    <td class="qtext">${qText}</td>
+    <td style="width:250px;">
+      <div class="radios" role="radiogroup" aria-label="Питання ${qnum}">
+        ${[0,1,2,3,4].map(val => `
+          <span><input type="radio" name="q${qnum}" id="q${qnum}v${val}" value="${val}">
+          <label for="q${qnum}v${val}" title="${val}">${val}</label></span>
+        `).join('')}
+      </div>
+    </td>
+  `;
+  tbody.appendChild(tr);
+});
+
+// Utility to read form answers
+function readAnswers(){
+  const vals = [];
+  for(let i=1;i<=questions.length;i++){
+    const radios = document.getElementsByName('q'+i);
+    let v = null;
+    for(const r of radios){
+      if(r.checked){ v = Number(r.value); break; }
+    }
+    vals.push(v);
+  }
+  return vals;
+}
+
+// Clear form
+document.getElementById('resetBtn').addEventListener('click', ()=> {
+  for(let i=1;i<=questions.length;i++){
+    const radios = document.getElementsByName('q'+i);
+    for(const r of radios) r.checked=false;
+  }
+  document.getElementById('results').style.display='none';
+  document.getElementById('jsonOut').style.display='none';
+});
+
+// Calculation
+document.getElementById('calcBtn').addEventListener('click', ()=> {
+  const answers = readAnswers();
+  // Check completeness
+  const missing = answers.map((v,i)=> v===null ? i+1 : null).filter(Boolean);
+  if(missing.length){
+    if(!confirm("Ви не відповіли на всі питання (не вказані: "+missing.slice(0,10).join(", ")+ (missing.length>10? "..." : "") + "). Продовжити і врахувати незаповнені як 0?")) return;
+    // fill missing with 0
+    for(let i=0;i<answers.length;i++) if(answers[i]===null) answers[i]=0;
+  }
+
+  // Assign to blocks
+  const A = answers.slice(0,10); // indices 0..9
+  const B = answers.slice(10,16); // 10..15
+  const C = answers.slice(16,22); // 16..21
+  const D = answers.slice(22,26); // 22..25
+  const E = answers.slice(26,30); // 26..29
+
+  // Reverse A items 3,5,10 (zero-based 2,4,9)
+  for(const idx of [2,4,9]){
+    A[idx] = 4 - (A[idx] || 0);
+  }
+
+  // Sums
+  const sum = arr => arr.reduce((s,x)=> s + (Number(x)||0), 0);
+  const sumA = sum(A); const sumB = sum(B); const sumC = sum(C); const sumD = sum(D); const sumE = sum(E);
+  const maxA=40, maxB=24, maxC=24, maxD=16, maxE=16;
+
+  const pct = (value,max)=> Math.round((value/max)*100);
+
+  const pctA = pct(sumA,maxA);
+  const pctB = pct(sumB,maxB);
+  const pctC = pct(sumC,maxC);
+  const pctD = pct(sumD,maxD);
+  const pctE = pct(sumE,maxE); // higher = more resources
+
+  // E_deficit percent (how little support): 100% means no support
+  const E_deficit_pct = Math.round(((maxE - sumE)/maxE)*100);
+
+  // Overall: average of A,B,C,D normalized (0..100)
+  const overallAvg = Math.round((pctA + pctB + pctC + pctD) / 4);
+
+  // Now adjust overall by support: if E_deficit_pct >=50, we raise risk one level; else keep.
+  // We'll compute risk category by thresholds on overallAvg, then possibly shift.
+  function categoryFromPercent(p){
+    if(p <= 33) return {label:'Низький ризик', color:'good', desc:'Низький рівень стресу. Профілактичні заходи.'};
+    if(p <= 66) return {label:'Помірний ризик', color:'warn', desc:'Помірний рівень стресу. Рекомендовано моніторинг та інтервенції.'};
+    return {label:'Високий ризик', color:'bad', desc:'Високий рівень стресу — рекомендовано термінова підтримка.'};
+  }
+
+  let category = categoryFromPercent(overallAvg);
+  let adjusted = false;
+  // If overall in moderate but E_deficit high -> escalate to high. If low and E_deficit high -> escalate to moderate.
+  if(E_deficit_pct >= 50){
+    if(category.label === 'Низький ризик'){ category = categoryFromPercent(50); adjusted=true; } // to moderate
+    else if(category.label === 'Помірний ризик'){ category = categoryFromPercent(80); adjusted=true; } // to high
+  }
+
+  // Show results UI
+  document.getElementById('results').style.display='block';
+  const subs = document.getElementById('subscores');
+  subs.innerHTML = `
+    <div style="margin-bottom:6px;"><strong>Блок A (Сприйнятий стрес):</strong> ${sumA} / ${maxA} (${pctA}%)</div>
+    <div style="margin-bottom:6px;"><strong>Блок B (Робочі вимоги):</strong> ${sumB} / ${maxB} (${pctB}%)</div>
+    <div style="margin-bottom:6px;"><strong>Блок C (Вигорання):</strong> ${sumC} / ${maxC} (${pctC}%)</div>
+    <div style="margin-bottom:6px;"><strong>Блок D (Симптоми):</strong> ${sumD} / ${maxD} (${pctD}%)</div>
+    <div style="margin-bottom:6px;"><strong>Блок E (Ресурси / підтримка):</strong> ${sumE} / ${maxE} (${pctE}%)</div>
+    <div style="font-size:13px; color:var(--muted); margin-top:6px;">E_deficit (дефіцит підтримки): ${E_deficit_pct}%</div>
+  `;
+
+  document.getElementById('overallText').textContent = overallAvg + '% — ' + category.label + (adjusted ? ' (підвищено через низьку підтримку)' : '');
+  document.getElementById('overallBar').style.width = overallAvg + '%';
+
+  const supportTag = document.getElementById('supportTag');
+  const tagClass = pctE >= 66 ? 'good' : (pctE >= 34 ? 'warn' : 'bad');
+  supportTag.innerHTML = `<span class="tag ${tagClass}">Підтримка: ${pctE}%</span>`;
+
+  // Recommendations
+  const rec = document.getElementById('recommend');
+  rec.innerHTML = `<h4>Рекомендації</h4>`;
+  let recHtml = '';
+  if(category.label === 'Низький ризик'){
+    recHtml += `<p>Поточний рівень стресу низький. Підтримуйте профілактичні практики: регулярний сон, фізична активність, базові техніки релаксації, тайм-менеджмент.</p>`;
+  } else if(category.label === 'Помірний ризик'){
+    recHtml += `<p>Помірний ризик. Рекомендовано: короткі тренінги з емоційної регуляції, супервізію, розбір робочого навантаження з керівництвом, впровадження регулярних перерв.</p>`;
+    if(E_deficit_pct >= 50) recHtml += `<p style="color:var(--warn)">Помітний дефіцит підтримки. Рекомендується організувати групову підтримку або консультації з психологом.</p>`;
+  } else {
+    recHtml += `<p style="color:var(--bad)"><strong>Високий ризик:</strong> рекомендується звернутися до психолога/психотерапевта, розглянути тимчасове зниження навантаження, ініціювати організаційні зміни (перерозподіл завдань, зменшення адміністративного навантаження).</p>`;
+    if(E_deficit_pct >= 50) recHtml += `<p style="color:var(--bad)"><strong>Низька підтримка посилює ризик.</strong> Терміново налагодьте канали підтримки від колег і керівництва.</p>`;
+  }
+  rec.innerHTML += recHtml;
+
+  // Detailed interpretation text
+  const interpret = document.getElementById('interpret');
+  interpret.innerHTML = `
+    <p><strong>Інтерпретація по субшкалам:</strong></p>
+    <ul style="color:var(--muted)">
+      <li><strong>Високий A (Сприйнятий стрес):</strong> сильне відчуття безконтрольності та тривоги — пріоритет робота з емоційною регуляцією.</li>
+      <li><strong>Високий B (Робочі вимоги):</strong> організаційні фактори — розглянути зміну робочих процесів та навантаження.</li>
+      <li><strong>Високий C (Вигорання):</strong> емоційне виснаження — індивідуальні інтервенції та супервізія.</li>
+      <li><strong>Високий D (Симптоми):</strong> соматичні прояви — порадити звернення до сімейного лікаря, контроль сну та відпочинку.</li>
+      <li><strong>Низький E (Підтримка):</strong> якщо <50%, це посилює ризик і може вимагати негайних організаційних заходів.</li>
+    </ul>
+  `;
+
+  // JSON output
+  const out = {
+    timestamp: new Date().toISOString(),
+    answers: answers,
+    sums: {A:sumA,B:sumB,C:sumC,D:sumD,E:sumE},
+    percentages: {A:pctA,B:pctB,C:pctC,D:pctD,E:pctE, E_deficit:E_deficit_pct},
+    overall: {rawPercent: overallAvg, category: category.label, adjusted: adjusted},
+    recommendations: recHtml
+  };
+  const jsonOut = document.getElementById('jsonOut');
+  jsonOut.textContent = JSON.stringify(out, null, 2);
+  jsonOut.style.display = 'block';
+
+  // Attach JSON to download button dataset
+  const dlBtn = document.getElementById('downloadBtn');
+  dlBtn.dataset.json = JSON.stringify(out);
+
+});
+
+// Download JSON
+document.getElementById('downloadBtn').addEventListener('click', ()=> {
+  const data = document.getElementById('downloadBtn').dataset.json;
+  if(!data){
+    alert('Спочатку порахуйте результат, щоб згенерувати JSON.');
+    return;
+  }
+  const blob = new Blob([data], {type:'application/json;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'stress_result_'+(new Date()).toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
